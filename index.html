@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>物理クエスト - 失われた公式の巻物</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700&family=DotGothic16&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'M PLUS Rounded 1c', sans-serif;
+            background-color: #1a202c;
+            color: #e2e8f0;
+            touch-action: manipulation;
+        }
+        .game-font {
+            font-family: 'DotGothic16', sans-serif;
+        }
+        .nes-btn {
+            position: relative;
+            display: inline-block;
+            padding: 0.75rem 2rem;
+            margin: 0.5rem;
+            color: #212529;
+            text-decoration: none;
+            background: #fff;
+            border: 2px solid #212529;
+            box-shadow: 4px 4px 0 #212529;
+            transition: transform 0.1s, box-shadow 0.1s;
+            cursor: pointer;
+        }
+        .nes-btn:hover:not(:disabled) {
+            transform: translate(4px, 4px);
+            box-shadow: none;
+        }
+        .nes-btn:disabled {
+            background-color: #929292;
+            color: #d3d3d3;
+            box-shadow: 4px 4px 0 #6a6a6a;
+            cursor: not-allowed;
+        }
+        .nes-container {
+            border: 2px solid #e2e8f0;
+            box-shadow: 6px 6px 0 rgba(0,0,0,0.2);
+            background-color: #2d3748;
+        }
+        .feedback-modal {
+            animation: fadeIn 0.3s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.9); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .stage-btn {
+            text-align: left;
+            padding: 1rem 1.5rem;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+
+    <div id="game-container" class="w-full max-w-2xl mx-auto">
+        
+        <header class="text-center mb-6">
+            <h1 class="text-4xl md:text-5xl game-font text-yellow-300 tracking-wider">物理クエスト</h1>
+            <p class="text-slate-400">失われた公式の巻物</p>
+        </header>
+
+        <main id="stage-select-screen">
+            <div class="nes-container p-6">
+                <h2 class="text-2xl game-font mb-4 text-center">ステージ選択</h2>
+                <div id="stage-list" class="space-y-4">
+                </div>
+            </div>
+        </main>
+        
+        <main id="main-game" class="hidden">
+            <div class="flex justify-between items-center mb-4 text-lg game-font">
+                <div class="nes-container p-2">HP: <span id="player-hp" class="text-green-400 font-bold">100</span></div>
+                <div class="nes-container p-2">SCORE: <span id="player-score" class="text-yellow-300 font-bold">0</span></div>
+            </div>
+
+            <div class="nes-container p-6 mb-6">
+                <div id="character-area" class="text-center mb-4"></div>
+                <div id="problem-area" class="bg-gray-800 p-4 rounded-lg border-2 border-slate-500 min-h-[100px] flex items-center justify-center">
+                    <p id="problem-text" class="text-lg text-center leading-relaxed"></p>
+                </div>
+            </div>
+
+            <div id="options-area" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </main>
+
+        <div id="feedback-modal" class="hidden fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center p-4 z-50 feedback-modal">
+            <div class="nes-container w-full max-w-md text-center p-8">
+                <h2 id="feedback-title" class="text-3xl game-font mb-4"></h2>
+                <div id="feedback-explanation" class="mb-6 text-slate-300 text-left"></div>
+                <button id="next-button" class="nes-btn game-font text-lg"></button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const stageSelectScreen = document.getElementById('stage-select-screen');
+        const stageList = document.getElementById('stage-list');
+        const mainGame = document.getElementById('main-game');
+        const playerHpEl = document.getElementById('player-hp');
+        const playerScoreEl = document.getElementById('player-score');
+        const characterArea = document.getElementById('character-area');
+        const problemTextEl = document.getElementById('problem-text');
+        const optionsArea = document.getElementById('options-area');
+        const feedbackModal = document.getElementById('feedback-modal');
+        const feedbackTitle = document.getElementById('feedback-title');
+        const feedbackExplanation = document.getElementById('feedback-explanation');
+        const nextButton = document.getElementById('next-button');
+
+        // ★★キャラクターイラストをSVGで描き起こし！★★
+        const stages = [
+            {
+                id: 1,
+                title: 'ステージ1：力学の森',
+                description: '全ての基本、力の法則が眠る森。',
+                character: { 
+                    name: 'リキ', 
+                    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" class="w-48 h-48 mx-auto">
+                        <g>
+                            <path d="M50 85 C 40 95, 60 95, 50 85" fill="#e0e0e0"/>
+                            <path d="M35 60 C 25 75, 75 75, 65 60 V 40 C 75 20, 25 20, 35 40 Z" fill="#ffccbc"/>
+                            <path d="M30 35 L 25 60 L 75 60 L 70 35 C 60 10, 40 10, 30 35 Z" fill="#795548"/>
+                            <path d="M40 50 C 40 45, 45 45, 45 50" stroke="#4e342e" fill="none" stroke-width="2"/>
+                            <path d="M55 50 C 55 45, 60 45, 60 50" stroke="#4e342e" fill="none" stroke-width="2"/>
+                            <circle cx="42.5" cy="53" r="3" fill="white"><animate attributeName="r" values="3;2;3" dur="2s" repeatCount="indefinite"/></circle>
+                            <circle cx="57.5" cy="53" r="3" fill="white"><animate attributeName="r" values="3;2;3" dur="2s" repeatCount="indefinite"/></circle>
+                            <path d="M48 65 L 52 65" stroke="#4e342e" fill="none" stroke-width="2" stroke-linecap="round"/>
+                        </g>
+                    </svg>`
+                },
+                questions: [
+                    { problem: '質量mの物体に力Fを加え加速度aが生じた。運動方程式は？', options: ['F = ma', 'F = m/a', 'F = a/m', 'm = Fa'], answer: 0, explanation: '<b>運動方程式 (F=ma)</b><br>ニュートンの第二法則。物体の加速度は力に比例し、質量に反比例します。' },
+                    { problem: '力Fで物体をx移動させた時の仕事Wは？', options: ['W = F/x', 'W = Fx', 'W = x/F', 'F = Wx'], answer: 1, explanation: '<b>仕事 (W=Fx)</b><br>仕事はエネルギーの変化量であり、力と移動距離の積で定義されます。' },
+                    { problem: '速さvで運動する質量mの物体の運動エネルギーKは？', options: ['K = mv', 'K = mgh', 'K = 1/2 mv²', 'K = mv²'], answer: 2, explanation: '<b>運動エネルギー (K = 1/2 mv²)</b><br>運動している物体が持つエネルギー。速さの2乗に比例します。' },
+                ]
+            },
+            {
+                id: 2,
+                title: 'ステージ2：波動の海',
+                description: '音と光、波の性質が渦巻く大海原。',
+                character: {
+                    name: 'ナギ',
+                    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" class="w-48 h-48 mx-auto">
+                        <g>
+                             <path d="M50 85 C 40 95, 60 95, 50 85" fill="#e0e0e0"/>
+                            <path d="M35 60 C 25 75, 75 75, 65 60 V 40 C 75 20, 25 20, 35 40 Z" fill="#ffccbc"/>
+                            <path d="M25 40 C 20 20, 30 10, 50 15 C 70 10, 80 20, 75 40 C 80 60, 20 60, 25 40 Z" fill="#81d4fa"/>
+                            <path d="M40 50 C 42 48, 43 48, 45 50" stroke="#0277bd" fill="none" stroke-width="2"/>
+                            <path d="M55 50 C 57 48, 58 48, 60 50" stroke="#0277bd" fill="none" stroke-width="2"/>
+                            <circle cx="42.5" cy="53" r="3" fill="#03a9f4"><animate attributeName="r" values="3;2;3" dur="1.5s" repeatCount="indefinite"/></circle>
+                            <circle cx="57.5" cy="53" r="3" fill="#03a9f4"><animate attributeName="r" values="3;2;3" dur="1.5s" repeatCount="indefinite"/></circle>
+                            <path d="M48 65 L 52 65" stroke="#0277bd" fill="none" stroke-width="2" stroke-linecap="round"/>
+                        </g>
+                    </svg>`
+                },
+                questions: [
+                    { problem: '波の速さv, 振動数f, 波長λの関係は？', options: ['v = fλ', 'f = vλ', 'λ = vf', 'v = f/λ'], answer: 0, explanation: '<b>波の基本式 (v=fλ)</b><br>波の速さは、1秒間の振動数と波1つの長さの積で表されます。' },
+                    { problem: '振動数fと周期Tの関係は？', options: ['T = f', 'f = T/2', 'T = 1/f', 'Tf = 2'], answer: 2, explanation: '<b>周期と振動数の関係 (T = 1/f)</b><br>周期と振動数は互いに逆数の関係にあります。' },
+                    { problem: '音源が近づく時、観測される音の振動数はどうなる？', options: ['高くなる', '低くなる', '変わらない', '聞こえなくなる'], answer: 0, explanation: '<b>ドップラー効果</b><br>救急車が近づくときにサイレンの音が高く聞こえるのと同じ現象です。' },
+                ]
+            },
+            {
+                id: 3,
+                title: 'ステージ3：電磁気の城',
+                description: '雷と磁気が支配する、空に浮かぶ城。',
+                character: {
+                    name: 'ライ',
+                    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" class="w-48 h-48 mx-auto">
+                        <g>
+                            <path d="M50 85 C 40 95, 60 95, 50 85" fill="#e0e0e0"/>
+                            <path d="M35 60 C 25 75, 75 75, 65 60 V 40 C 75 20, 25 20, 35 40 Z" fill="#ffccbc"/>
+                            <path d="M25 50 L 40 10 L 60 10 L 75 50 L 60 40 L 50 60 L 40 40 Z" fill="#ffee58"/>
+                            <path d="M40 50 L 45 47" stroke="#7e57c2" fill="none" stroke-width="2"/>
+                            <path d="M60 50 L 55 47" stroke="#7e57c2" fill="none" stroke-width="2"/>
+                            <circle cx="42.5" cy="53" r="3" fill="#d1c4e9"><animate attributeName="r" values="3;2;3" dur="1s" repeatCount="indefinite"/></circle>
+                            <circle cx="57.5" cy="53" r="3" fill="#d1c4e9"><animate attributeName="r" values="3;2;3" dur="1s" repeatCount="indefinite"/></circle>
+                            <path d="M48 65 L 52 62" stroke="#7e57c2" fill="none" stroke-width="2" stroke-linecap="round"/>
+                        </g>
+                    </svg>`
+                },
+                questions: [
+                    { problem: '電圧V, 電流I, 抵抗Rの関係(オームの法則)は？', options: ['I = VR', 'R = VI', 'V = IR', 'V = I/R'], answer: 2, explanation: '<b>オームの法則 (V=IR)</b><br>電気回路の最も基本的な法則です。' },
+                    { problem: '電圧V, 電流Iのときの消費電力Pは？', options: ['P = VI', 'P = V/I', 'P = I/V', 'V = PI'], answer: 0, explanation: '<b>消費電力 (P = VI)</b><br>電気器具が1秒あたりに消費する電気エネルギーのことです。' },
+                    { problem: '電流Iがt秒流れた時の総電気量Qは？', options: ['Q = I/t', 'Q = t/I', 'I = Q/t', 'Q = It'], answer: 3, explanation: '<b>電流と電気量 (Q = It)</b><br>電流は「1秒あたりに流れる電気量」なので、総量は時間との積で計算できます。' }
+                ]
+            },
+            {
+                id: 4,
+                title: 'ステージ4：熱力学の火山',
+                description: '灼熱のエネルギーが支配する活火山。',
+                 character: {
+                    name: 'ホムラ',
+                    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" class="w-48 h-48 mx-auto">
+                        <g>
+                            <path d="M50 85 C 40 95, 60 95, 50 85" fill="#e0e0e0"/>
+                            <path d="M35 60 C 25 75, 75 75, 65 60 V 40 C 75 20, 25 20, 35 40 Z" fill="#ffccbc"/>
+                            <path d="M50 10 C 20 50, 30 50, 50 60 C 70 50, 80 50, 50 10" fill="#f44336"/>
+                            <path d="M40 50 L 45 53" stroke="#bf360c" fill="none" stroke-width="2"/>
+                            <path d="M60 50 L 55 53" stroke="#bf360c" fill="none" stroke-width="2"/>
+                             <circle cx="42.5" cy="53" r="3" fill="#ffab91"><animate attributeName="r" values="3;2;3" dur="1.2s" repeatCount="indefinite"/></circle>
+                            <circle cx="57.5" cy="53" r="3" fill="#ffab91"><animate attributeName="r" values="3;2;3" dur="1.2s" repeatCount="indefinite"/></circle>
+                            <path d="M48 65 Q 50 68 52 65" stroke="#bf360c" fill="none" stroke-width="2" stroke-linecap="round"/>
+                        </g>
+                    </svg>`
+                },
+                questions: [
+                    { problem: '質量m,比熱cの物体の温度をΔT上げるのに必要な熱量Qは？', options: ['Q = mcΔT', 'Q = m/cΔT', 'Q = c/mΔT', 'Q = mc/ΔT'], answer: 0, explanation: '<b>熱量 (Q=mcΔT)</b><br>物質を温めるのに必要なエネルギーの量です。' },
+                    { problem: '熱力学第一法則(内部エネルギーΔU,熱量Q,仕事W)の式は？', options: ['ΔU = Q + W', 'ΔU = Q - W', 'Q = ΔU - W', 'W = ΔU + Q'], answer: 1, explanation: '<b>熱力学第一法則 (ΔU = Q - W)</b><br>エネルギー保存則の熱バージョンです。' },
+                    { problem: '理想気体の状態方程式(圧力P,体積V,物質量n,気体定数R,温度T)は？', options: ['PV = nRT', 'PT = nRV', 'Pn = RVT', 'PR = nVT'], answer: 0, explanation: '<b>理想気体の状態方程式 (PV=nRT)</b><br>気体の圧力、体積、温度の関係を示す重要な式です。' }
+                ]
+            },
+            {
+                id: 5,
+                title: 'ステージ5：原子の神殿',
+                description: '世界の真理が眠る、神秘的な聖域。',
+                character: {
+                    name: 'ソラ',
+                    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" class="w-48 h-48 mx-auto">
+                        <g>
+                            <path d="M50 85 C 40 95, 60 95, 50 85" fill="#e0e0e0"/>
+                            <path d="M35 60 C 25 75, 75 75, 65 60 V 40 C 75 20, 25 20, 35 40 Z" fill="#ffccbc"/>
+                            <path d="M50 50 m -35, 0 a 35,35 0 1,0 70,0 a 35,35 0 1,0 -70,0" fill="#e1f5fe"/>
+                            <path d="M25 35 C 40 20, 60 20, 75 35" stroke="white" stroke-width="4" fill="none"/>
+                            <path d="M40 50 C 42 52, 43 52, 45 50" stroke="#4a148c" fill="none" stroke-width="2"/>
+                            <path d="M55 50 C 57 52, 58 52, 60 50" stroke="#4a148c" fill="none" stroke-width="2"/>
+                            <circle cx="42.5" cy="53" r="3" fill="#ede7f6"><animate attributeName="r" values="3;2;3" dur="2.5s" repeatCount="indefinite"/></circle>
+                            <circle cx="57.5" cy="53" r="3" fill="#ede7f6"><animate attributeName="r" values="3;2;3" dur="2.5s" repeatCount="indefinite"/></circle>
+                            <path d="M48 65 L 52 65" stroke="#4a148c" fill="none" stroke-width="2" stroke-linecap="round"/>
+                        </g>
+                    </svg>`
+                },
+                questions: [
+                    { problem: '振動数νの光子1個が持つエネルギーEは？(プランク定数h)', options: ['E = h/ν', 'E = ν/h', 'E = hν', 'E = hν²'], answer: 2, explanation: '<b>光子のエネルギー (E = hν)</b><br>光の粒子「光子」1個が持つエネルギーは、その振動数に比例します。' },
+                    { problem: '質量mとエネルギーEの等価性を示す式は？(光速c)', options: ['E = mc', 'E = mc²', 'E = m/c²', 'c = Em²'], answer: 1, explanation: '<b>質量とエネルギーの等価性 (E = mc²)</b><br>質量がエネルギーの一形態であることを示す、アインシュタインの有名な式です。' },
+                    { problem: '運動量pの粒子の物質波(ド・ブロイ波)の波長λは？(プランク定数h)', options: ['λ = hp', 'λ = p/h', 'λ = h/p', 'p = λh'], answer: 2, explanation: '<b>ド・ブロイ波長 (λ = h/p)</b><br>電子などの粒子も波の性質を持つことを示し、その波長を表す式です。' },
+                ]
+            }
+        ];
+
+        let playerHP, score, currentStage, currentQuestionIndex;
+        let maxUnlockedStage = 1;
+
+        function renderStageSelect() {
+            stageList.innerHTML = '';
+            stages.forEach(stage => {
+                const isUnlocked = stage.id <= maxUnlockedStage;
+                const button = document.createElement('button');
+                button.classList.add('nes-btn', 'game-font', 'w-full', 'stage-btn');
+                button.disabled = !isUnlocked;
+                button.innerHTML = `
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <p class="text-xl">${stage.title}</p>
+                            <p class="text-xs text-slate-400">${stage.description}</p>
+                        </div>
+                        ${!isUnlocked ? '<span class="text-2xl">🔒</span>' : '<span class="text-2xl">▶️</span>'}
+                    </div>
+                `;
+                button.onclick = () => startStage(stage.id);
+                stageList.appendChild(button);
+            });
+        }
+        
+        function startStage(stageId) {
+            currentStage = stages.find(s => s.id === stageId);
+            playerHP = 100;
+            score = 0;
+            currentQuestionIndex = 0;
+            stageSelectScreen.classList.add('hidden');
+            mainGame.classList.remove('hidden');
+            updateStatus();
+            displayQuestion();
+        }
+
+        function updateStatus() {
+            playerHpEl.textContent = playerHP;
+            playerScoreEl.textContent = score;
+            playerHpEl.style.color = playerHP > 30 ? '#4ade80' : '#f87171';
+        }
+
+        function displayQuestion() {
+            const question = currentStage.questions[currentQuestionIndex];
+            const character = currentStage.character;
+            characterArea.innerHTML = `
+                <div class="game-font text-xl mb-2">物理の挑戦者、${character.name} があらわれた！</div>
+                ${character.svg}
+            `;
+            problemTextEl.innerHTML = question.problem;
+            optionsArea.innerHTML = '';
+            question.options.forEach((option, index) => {
+                const button = document.createElement('button');
+                button.innerHTML = option;
+                button.classList.add('nes-btn', 'game-font', 'w-full', 'text-lg');
+                button.onclick = () => checkAnswer(index);
+                optionsArea.appendChild(button);
+            });
+        }
+        
+        function checkAnswer(selectedIndex) {
+            const question = currentStage.questions[currentQuestionIndex];
+            const isCorrect = selectedIndex === question.answer;
+
+            if (isCorrect) {
+                score += 10;
+                updateStatus();
+
+                if (currentQuestionIndex === currentStage.questions.length - 1) {
+                    endGame(true);
+                } else {
+                    feedbackTitle.textContent = '正解！';
+                    feedbackTitle.style.color = '#fde047';
+                    feedbackExplanation.innerHTML = question.explanation;
+                    nextButton.textContent = '次へ進む';
+                    nextButton.onclick = handleNext;
+                    feedbackModal.classList.remove('hidden');
+                }
+            } else {
+                playerHP -= 50;
+                updateStatus();
+
+                if (playerHP <= 0) {
+                    endGame(false);
+                } else {
+                    feedbackTitle.textContent = '不正解...';
+                    feedbackTitle.style.color = '#60a5fa';
+                    feedbackExplanation.innerHTML = question.explanation;
+                    nextButton.textContent = '次へ進む';
+                    nextButton.onclick = handleNext;
+                    feedbackModal.classList.remove('hidden');
+                }
+            }
+        }
+
+        function handleNext() {
+            feedbackModal.classList.add('hidden');
+            currentQuestionIndex++;
+            displayQuestion();
+        }
+
+        function endGame(isWin) {
+            if (isWin) {
+                feedbackTitle.textContent = 'ステージクリア！';
+                feedbackTitle.style.color = '#34d399';
+                feedbackExplanation.innerHTML = `おめでとう！<br>「${currentStage.title}」の巻物を取り戻した！<br>スコア: ${score}`;
+                maxUnlockedStage = Math.max(maxUnlockedStage, currentStage.id + 1);
+            } else {
+                feedbackTitle.textContent = 'ゲームオーバー';
+                feedbackTitle.style.color = '#ef4444';
+                feedbackExplanation.innerHTML = `HPが0になった...<br>もう一度挑戦しよう！`;
+            }
+            nextButton.textContent = 'ステージ選択へ';
+            nextButton.onclick = showStageSelect;
+            feedbackModal.classList.remove('hidden');
+        }
+        
+        function showStageSelect() {
+            feedbackModal.classList.add('hidden');
+            mainGame.classList.add('hidden');
+            stageSelectScreen.classList.remove('hidden');
+            renderStageSelect();
+        }
+        
+        renderStageSelect();
+
+    </script>
+</body>
+</html>
